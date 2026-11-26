@@ -68,6 +68,10 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        Command::Completions { shell } => {
+            cmd::completions::run(shell);
+            Ok(())
+        }
         Command::RebaseEditor { file, keep_on_quit } => cmd::rebase::edit(&file, keep_on_quit),
     }
 }

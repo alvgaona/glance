@@ -69,7 +69,24 @@ g push               # git push
 ```
 
 A command glance has runs in glance when glance understands every option, and in git
-otherwise. glance's commands win over git aliases with the same name, like `st`.
+otherwise, with its short name spelled out: `g st -s` is `git status -s`. glance's
+commands win over git aliases with the same name, like `st`.
+
+A few git commands glance has no screen for get short names too: `sw` (switch), `co`
+(checkout), `ci` (commit) and `cp` (cherry-pick).
+
+### Completion
+
+glance completes like git, short names included (`g sw <tab>` completes like
+`git switch <tab>`):
+
+```sh
+source <(glance completions zsh)      # ~/.zshrc, after compinit
+eval "$(glance completions bash)"     # ~/.bashrc, after git's completion is loaded
+glance completions fish | source      # ~/.config/fish/config.fish
+```
+
+In bash, `alias g=glance` needs `__git_complete g __git_main` as well.
 
 oh-my-zsh's git plugin already sets `g` to `git`. Put the alias after the line that loads
 oh-my-zsh, so yours wins.

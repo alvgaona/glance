@@ -52,6 +52,7 @@ fn top_help() -> String {
         ("cd \"$(glance wt)\"", "jump to a worktree"),
         ("glance rb 3", "reword, squash or reorder the last 3 commits"),
         ("glance commit -m \"fix\"", "anything else is git's: git commit -m \"fix\""),
+        ("glance sw main", "sw co ci cp are git's switch checkout commit cherry-pick"),
     ]) + &note(
         "In a terminal most commands open a full screen, and q quits it.\n\
          Piped, they print plain text, or run the git command they stand for.\n\
@@ -68,7 +69,25 @@ pub enum Route {
 }
 
 /// glance commands git has no command for: their mistakes are glance's to report.
-const GLANCE_ONLY: [&str; 4] = ["branches", "worktrees", "repos", "__rebase-editor"];
+const GLANCE_ONLY: [&str; 5] = ["branches", "worktrees", "repos", "completions", "__rebase-editor"];
+
+/// Short names for git commands glance has no screen for.
+const GIT_SHORT: [(&str, &str); 4] = [("sw", "switch"), ("co", "checkout"), ("ci", "commit"), ("cp", "cherry-pick")];
+
+/// Every short name glance takes for a git command, and that command: `st` is `status`.
+pub fn git_aliases() -> Vec<(String, String)> {
+    let mut out: Vec<_> = GIT_SHORT.iter().map(|(a, c)| (a.to_string(), c.to_string())).collect();
+    for c in Cli::command().get_subcommands() {
+        let git = match c.get_name() {
+            "branches" => "branch",
+            "worktrees" => "worktree",
+            n if GLANCE_ONLY.contains(&n) => continue,
+            n => n,
+        };
+        out.extend(c.get_all_aliases().chain([c.get_name()]).filter(|a| *a != git).map(|a| (a.into(), git.into())));
+    }
+    out
+}
 
 /// Options that change what `git diff` and `git show` print, not what they compare: the
 /// screen can't draw them, so git does.
@@ -92,7 +111,15 @@ const GIT_OUTPUT: [&str; 13] = [
 /// to git untouched, so `g push` or `g log --oneline` work with `alias g=glance`.
 /// `args` come without the program's name.
 pub fn route(args: &[OsString]) -> Route {
-    let git = || Route::Git(args.to_vec());
+    // git doesn't know glance's short names: `g st -s` is `git status -s`.
+    let git = || {
+        let mut args = args.to_vec();
+        if let Some((_, full)) = git_aliases().into_iter().find(|(a, _)| args.first().is_some_and(|f| f == a.as_str()))
+        {
+            args[0] = full.into();
+        }
+        Route::Git(args)
+    };
     let Some(first) = args.first().map(|a| a.to_string_lossy()) else { return Route::Glance };
     let cli = Cli::command();
     // The command a name or alias stands for.
@@ -167,6 +194,13 @@ pub enum ColorMode {
     Auto,
     Always,
     Never,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum Shell {
+    Bash,
+    Zsh,
+    Fish,
 }
 
 #[derive(Subcommand)]
@@ -361,6 +395,16 @@ pub enum Command {
         args: Vec<String>,
     },
 
+    /// A shell completion script that completes like git.
+    ///
+    /// glance's short names complete as the git command they stand for: `sw` as `switch`.
+    #[command(after_help = examples(&[
+        ("source <(glance completions zsh)", "zsh: in ~/.zshrc, after compinit"),
+        ("eval \"$(glance completions bash)\"", "bash: in ~/.bashrc, after git's completion"),
+        ("glance completions fish | source", "fish: in ~/.config/fish/config.fish"),
+    ]))]
+    Completions { shell: Shell },
+
     /// Used by git as GIT_SEQUENCE_EDITOR during `glance rebase`.
     #[command(name = "__rebase-editor", hide = true)]
     RebaseEditor {
@@ -415,6 +459,7 @@ mod tests {
             "br",
             "wt -l",
             "repos ~/code",
+            "completions zsh",
             // glance-only: glance's own error, nothing to forward to.
             "br --bogus",
             "wt -x",
@@ -429,7 +474,6 @@ mod tests {
             "--no-pager log",
             "help commit",
             "status -s",
-            "st -s",
             "log --oneline",
             "log -p",
             "log --bogus",
@@ -440,7 +484,6 @@ mod tests {
             "show --stat",
             "show HEAD --name-only",
             "diff --stat",
-            "d --name-status main",
             "diff --word-diff=color",
             "blame -L 10,20 f",
             "blame",
@@ -451,6 +494,19 @@ mod tests {
         }
         for line in git {
             assert_eq!(route(&args(line)), Route::Git(args(line)), "{line}");
+        }
+        // git doesn't know glance's short names, so they reach it spelled out.
+        for (line, sent) in [
+            ("st -s", "status -s"),
+            ("d --name-status main", "diff --name-status main"),
+            ("l --oneline", "log --oneline"),
+            ("sh pop", "stash pop"),
+            ("sw main", "switch main"),
+            ("co -b x", "checkout -b x"),
+            ("ci -m x", "commit -m x"),
+            ("cp abc", "cherry-pick abc"),
+        ] {
+            assert_eq!(route(&args(line)), Route::Git(args(sent)), "{line}");
         }
     }
 

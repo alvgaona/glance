@@ -2,6 +2,16 @@
 
 All notable changes to glance are listed here, newest first.
 
+## [0.5.0](https://github.com/alvgaona/glance/releases/tag/v0.5.0) - 2026-12-20
+
+### Features
+
+- **cli:** short names for git commands and shell completion ([21cb9cc](https://github.com/alvgaona/glance/commit/21cb9cca7cc397b35e852bb6c40ca9cadab27a09))
+
+### Fixes
+
+- open repositories that use sha-256 ([9dea72b](https://github.com/alvgaona/glance/commit/9dea72b80aca40d358e8881442d295602c27741f))
+
 ## [0.4.0](https://github.com/alvgaona/glance/releases/tag/v0.4.0) - 2026-11-26
 
 ### Features
